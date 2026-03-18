@@ -183,6 +183,51 @@ def test_apply_gradient():
     assert text.get_style_at_offset(console, 0).color.triplet == (255, 0, 0)
 
 
+async def test_percentage_rounding_default():
+    """Default rounding uses round(), so 99.5% displays as 100%."""
+    from textual.widgets._progress_bar import PercentageStatus
+
+    ps = PercentageStatus()
+    ps.percentage = 0.995
+    assert ps.percentage == 100
+
+    ps.percentage = 0.994
+    assert ps.percentage == 99
+
+
+async def test_percentage_rounding_floor():
+    """Floor rounding never shows 100% until progress is truly complete."""
+    from textual.widgets._progress_bar import PercentageStatus
+
+    ps = PercentageStatus(percentage_rounding="floor")
+    ps.percentage = 0.999
+    assert ps.percentage == 99
+
+    ps.percentage = 0.9999
+    assert ps.percentage == 99
+
+    ps.percentage = 1.0
+    assert ps.percentage == 100
+
+
+async def test_percentage_rounding_floor_passed_through():
+    """ProgressBar passes percentage_rounding through to PercentageStatus."""
+
+    class PBApp(App[None]):
+        def compose(self):
+            self.pb = ProgressBar(total=1000, percentage_rounding="floor")
+            yield self.pb
+
+    app = PBApp()
+    async with app.run_test():
+        app.pb.update(progress=999)
+        ps = app.pb.query_one("#percentage")
+        assert ps.percentage == 99
+
+        app.pb.update(progress=1000)
+        assert ps.percentage == 100
+
+
 async def test_progress_bar_width_1fr(snap_compare):
     """Regression test for https://github.com/Textualize/textual/issues/6127
 

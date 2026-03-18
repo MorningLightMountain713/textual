@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Optional, Type
+from math import floor
+from typing import Literal, Optional, Type
 
 from rich.style import Style
 
@@ -159,8 +160,19 @@ class PercentageStatus(Label):
     percentage: reactive[int | None] = reactive[Optional[int]](None)
     """The percentage of progress that has been completed."""
 
+    def __init__(
+        self,
+        percentage_rounding: Literal["round", "floor"] = "round",
+        **kwargs,
+    ) -> None:
+        super().__init__(**kwargs)
+        self._percentage_rounding = percentage_rounding
+
     def _validate_percentage(self, percentage: float | None) -> int | None:
-        return None if percentage is None else round(percentage * 100)
+        if percentage is None:
+            return None
+        value = percentage * 100
+        return floor(value) if self._percentage_rounding == "floor" else round(value)
 
     def render(self) -> RenderResult:
         return "--%" if self.percentage is None else f"{self.percentage}%"
@@ -242,6 +254,7 @@ class ProgressBar(Widget, can_focus=False):
         show_bar: bool = True,
         show_percentage: bool = True,
         show_eta: bool = True,
+        percentage_rounding: Literal["round", "floor"] = "round",
         name: str | None = None,
         id: str | None = None,
         classes: str | None = None,
@@ -268,6 +281,9 @@ class ProgressBar(Widget, can_focus=False):
             show_bar: Whether to show the bar portion of the progress bar.
             show_percentage: Whether to show the percentage status of the bar.
             show_eta: Whether to show the ETA countdown of the progress bar.
+            percentage_rounding: How to round the percentage label. Use `"round"`
+                for standard rounding or `"floor"` to always round down. Floor
+                ensures the label only shows 100% when progress is truly complete.
             name: The name of the widget.
             id: The ID of the widget in the DOM.
             classes: The CSS classes for the widget.
@@ -277,6 +293,7 @@ class ProgressBar(Widget, can_focus=False):
         """
         self._clock = clock or Clock()
         self._eta = ETA()
+        self._percentage_rounding = percentage_rounding
         super().__init__(name=name, id=id, classes=classes, disabled=disabled)
         self.total = total
         self.show_bar = show_bar
@@ -297,7 +314,9 @@ class ProgressBar(Widget, can_focus=False):
                 .data_bind(ProgressBar.gradient)
             )
         if self.show_percentage:
-            yield PercentageStatus(id="percentage").data_bind(ProgressBar.percentage)
+            yield PercentageStatus(
+                percentage_rounding=self._percentage_rounding, id="percentage"
+            ).data_bind(ProgressBar.percentage)
         if self.show_eta:
             yield ETAStatus(id="eta").data_bind(eta=ProgressBar._display_eta)
 
